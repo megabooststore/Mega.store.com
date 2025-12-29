@@ -220,6 +220,7 @@
   - Removed the animation-duration slider UI and its CSS.
   - Header/top background color changed to a gradient.
   - Simplified animation-duration restore: applied saved value directly to CSS variable.
+  - Added linkify + escapeHtml to make URLs in description clickable and safe.
 */
 
 /* FIREBASE */
@@ -517,6 +518,32 @@ function renderAdmin() {
 }
 window.renderAdmin = renderAdmin;
 
+/* Helper: escape HTML to prevent XSS, then convert URLs into clickable links */
+function escapeHtml(str) {
+    if (!str && str !== "") return "";
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;");
+}
+
+/* Converts URLs (http(s):// and www.) into anchor tags that open in a new tab */
+function linkify(text) {
+    if (!text && text !== "") return "";
+    let escaped = escapeHtml(text);
+    // match http(s)://... or www....
+    const urlRegex = /(\bhttps?:\/\/[^\s<]+|\bwww\.[^\s<]+)/gi;
+    return escaped.replace(urlRegex, function(match) {
+        let url = match;
+        if (match.indexOf('http') !== 0) {
+            url = 'http://' + match;
+        }
+        return `<a href="${url}" target="_blank" rel="noopener noreferrer" style="color:var(--primary); text-decoration:underline;">${match}</a>`;
+    });
+}
+
 /* openDetail: shows project + comments (comments are synced via Firebase comments listener when possible) */
 function openDetail(id, skipPush) {
     const p = db.find(x => x.id === id);
@@ -551,7 +578,7 @@ function openDetail(id, skipPush) {
         <div style="display:flex; gap:10px; overflow-x:auto; scrollbar-width:none;">
             ${(p.ss || []).map(s=>`<img src="${s}" class="ss-img" onclick="zoomImage('${s}')">`).join('')}
         </div>
-        <h4 style="margin:20px 0 10px;">About</h4><p style="color:gray; font-size:14px;">${p.desc || ''}</p>
+        <h4 style="margin:20px 0 10px;">About</h4><p style="color:gray; font-size:14px;">${ linkify(p.desc || '') }</p>
 
         <div class="comment-section">
             <h4>Comments</h4>
